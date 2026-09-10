@@ -1,6 +1,9 @@
 package server
 
 import (
+	"os"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -20,6 +23,7 @@ type AuthService struct {
 	clientRateLimitUpdateMu      sync.Mutex
 	clientRateLimitAfterSaveHook func()
 	mfaLimiter                   *mfaAttemptLimiter
+	passkeyBeginLimiter          *RateLimiter
 	authTimeout                  time.Duration
 }
 
@@ -30,11 +34,30 @@ func newAuthService() *AuthService {
 	}
 }
 
+// defaultLoginRateLimitMaxRequests is the per-IP login request cap per minute.
+const defaultLoginRateLimitMaxRequests = 10
+
+// loginRateLimitMaxRequests returns the per-IP login request cap. The default
+// preserves the production brute-force protection; NETSGO_LOGIN_RATE_LIMIT_MAX
+// lets shared-IP test environments (E2E suites whose browser traffic arrives
+// from one gateway IP) raise the cap without weakening the default.
+func loginRateLimitMaxRequests() int {
+	raw := strings.TrimSpace(os.Getenv("NETSGO_LOGIN_RATE_LIMIT_MAX"))
+	if raw == "" {
+		return defaultLoginRateLimitMaxRequests
+	}
+	parsed, err := strconv.Atoi(raw)
+	if err != nil || parsed < 1 {
+		return defaultLoginRateLimitMaxRequests
+	}
+	return parsed
+}
+
 // initRateLimiters initializes the server's rate limiters.
 func (a *AuthService) initRateLimiters(clientSettings ClientAuthRateLimitSettings) {
 	a.loginLimiter = NewRateLimiter(RateLimiterConfig{
 		WindowSize:      time.Minute,
-		MaxRequests:     10,
+		MaxRequests:     loginRateLimitMaxRequests(),
 		MaxFailures:     5,
 		LockoutPeriod:   15 * time.Minute,
 		CleanupInterval: 10 * time.Minute,
@@ -42,6 +65,11 @@ func (a *AuthService) initRateLimiters(clientSettings ClientAuthRateLimitSetting
 
 	a.replaceClientRateLimiter(clientSettings)
 	a.mfaLimiter = newMFAAttemptLimiter(time.Minute, 10, 5*time.Minute)
+	a.passkeyBeginLimiter = NewRateLimiter(RateLimiterConfig{
+		WindowSize:      time.Minute,
+		MaxRequests:     adminPasskeyLoginBeginRateLimit,
+		CleanupInterval: 10 * time.Minute,
+	})
 }
 
 func newClientAuthRateLimiter(settings ClientAuthRateLimitSettings) *RateLimiter {
@@ -110,6 +138,9 @@ func (a *AuthService) deleteClientRateLimit(ip string) bool {
 func (a *AuthService) stopRateLimiters() {
 	if a.loginLimiter != nil {
 		a.loginLimiter.Stop()
+	}
+	if a.passkeyBeginLimiter != nil {
+		a.passkeyBeginLimiter.Stop()
 	}
 	a.clientLimiterMu.Lock()
 	clientLimiter := a.clientLimiter

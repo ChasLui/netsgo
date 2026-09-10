@@ -12,10 +12,21 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { getClientDisplayName } from '@/lib/client-utils';
 import type { ActivityQuery, Client } from '@/types';
+import type { ResourceScope } from '@/lib/resource-scope';
 
 const allTunnelsValue = '__all__';
 
-export function ClientActivitySheet({ client, open, onOpenChange }: { client: Client; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function ClientActivitySheet({
+  scope,
+  client,
+  open,
+  onOpenChange,
+}: {
+  scope: ResourceScope;
+  client: Client;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const { t } = useTranslation();
   const [tunnelId, setTunnelId] = useState(allTunnelsValue);
   const [filters, setFilters] = useState<ActivityFilterValue>(defaultActivityFilter);
@@ -38,10 +49,10 @@ export function ClientActivitySheet({ client, open, onOpenChange }: { client: Cl
           <SheetDescription>{t('activity.clientTimelineDescription')}</SheetDescription>
         </SheetHeader>
         <div className="flex flex-col gap-2 border-b border-border/40 bg-muted/20 px-4 py-2.5">
-          <div className="flex items-center gap-1.5">
+          <div className="flex min-w-0 items-center gap-1.5">
             {tunnels.length > 0 ? (
               <Select value={tunnelId} onValueChange={setTunnelId}>
-                <SelectTrigger size="sm" className="h-7 max-w-56 gap-1.5 text-xs shadow-none">
+                <SelectTrigger size="sm" className="h-7 min-w-0 flex-1 gap-1.5 text-xs shadow-none">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -56,7 +67,7 @@ export function ClientActivitySheet({ client, open, onOpenChange }: { client: Cl
               asChild
               variant="ghost"
               size="sm"
-              className="ms-auto h-7 gap-1 px-2 text-xs font-normal text-muted-foreground hover:text-foreground"
+              className="ml-auto h-7 shrink-0 gap-1 whitespace-nowrap px-2 text-xs font-normal text-muted-foreground hover:text-foreground"
             >
               <Link
                 to="/dashboard/activity"
@@ -64,6 +75,7 @@ export function ClientActivitySheet({ client, open, onOpenChange }: { client: Cl
                   scope: tunnelScoped ? 'tunnel' : 'client',
                   client_id: tunnelScoped ? undefined : client.id,
                   tunnel_id: tunnelScoped ? tunnelId : undefined,
+                  user_id: scope.kind === 'admin-user' ? scope.userId : undefined,
                   severity: filters.severities,
                   category: filters.categories,
                 }}
@@ -76,7 +88,7 @@ export function ClientActivitySheet({ client, open, onOpenChange }: { client: Cl
           <ActivityFilters value={filters} onChange={setFilters} showRange={false} />
         </div>
         <ScrollArea className="min-h-0 flex-1 pb-6">
-          {open ? <ActivityTimeline query={query} /> : null}
+          {open ? <ActivityTimeline readScope={scope} query={query} /> : null}
         </ScrollArea>
       </SheetContent>
     </Sheet>

@@ -27,13 +27,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -103,6 +96,14 @@ function AdminAccessControlPage() {
 
   return (
     <div className="flex flex-col gap-6 pb-10">
+      <div>
+        <h3 className="text-xl font-semibold tracking-tight">
+          {t("admin.accessControlTitle")}
+        </h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {t("admin.accessControlDescription")}
+        </p>
+      </div>
       <ClientAuthRateLimitSettingsCard
         settings={displayedSettings}
         isLoading={isLoading}
@@ -159,27 +160,34 @@ function ClientAuthRateLimitSettingsCard({
         </CardAction>
       </CardHeader>
       <CardContent>
-        <FieldGroup className="md:grid md:grid-cols-2">
-          <Field orientation="horizontal">
-            <FieldContent>
-              <FieldLabel htmlFor="client-auth-rate-limit-enabled">
+        <div className="flex flex-col divide-y divide-border/50">
+          <div className="grid gap-4 pb-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6">
+            <div className="min-w-0">
+              <p className="font-medium text-foreground">
                 {t("admin.enableClientAuthRateLimit")}
-              </FieldLabel>
-              <FieldDescription>
+              </p>
+              <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
                 {t("admin.enableClientAuthRateLimitHelp")}
-              </FieldDescription>
-            </FieldContent>
+              </p>
+            </div>
             <Switch
               id="client-auth-rate-limit-enabled"
               checked={settings.enabled}
               onCheckedChange={(enabled) => onChange({ ...settings, enabled })}
             />
-          </Field>
+          </div>
 
-          <Field data-invalid={!isValid}>
-            <FieldLabel htmlFor="client-auth-rate-limit-per-minute">
-              {t("admin.clientAuthRequestsPerMinute")}
-            </FieldLabel>
+          <div className="grid gap-4 pt-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6">
+            <div className="min-w-0">
+              <p className="font-medium text-foreground">
+                {t("admin.clientAuthRequestsPerMinute")}
+              </p>
+              <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+                {isValid
+                  ? t("admin.clientAuthRequestsPerMinuteHelp")
+                  : t("admin.clientAuthRateLimitInvalid")}
+              </p>
+            </div>
             <Input
               id="client-auth-rate-limit-per-minute"
               type="number"
@@ -194,14 +202,10 @@ function ClientAuthRateLimitSettingsCard({
                 })
               }
               aria-invalid={!isValid}
+              className="w-28"
             />
-            <FieldDescription>
-              {isValid
-                ? t("admin.clientAuthRequestsPerMinuteHelp")
-                : t("admin.clientAuthRateLimitInvalid")}
-            </FieldDescription>
-          </Field>
-        </FieldGroup>
+          </div>
+        </div>
       </CardContent>
       <CardFooter className="justify-end">
         <Button
@@ -277,67 +281,69 @@ function ClientAuthRateLimitsSection({
             </EmptyHeader>
           </Empty>
         ) : (
-          <Table className="min-w-[780px]">
-            <TableHeader>
-              <TableRow>
-                <TableHead className="px-4">{t("admin.ipAddress")}</TableHead>
-                <TableHead className="px-4">{t("admin.limitStatus")}</TableHead>
-                <TableHead className="px-4">
-                  {t("admin.windowRequests")}
-                </TableHead>
-                <TableHead className="px-4">{t("admin.retryAfter")}</TableHead>
-                <TableHead className="px-4">
-                  {t("admin.lastActivity")}
-                </TableHead>
-                <TableHead className="px-4 text-right">
-                  {t("admin.actions")}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {entries.map((entry) => {
-                const resetPending = resettingIP === entry.ip;
-                return (
-                  <TableRow key={entry.ip}>
-                    <TableCell className="px-4 font-mono text-xs">
-                      {entry.ip}
-                    </TableCell>
-                    <TableCell className="px-4">
-                      <Badge
-                        variant={entry.limited ? "destructive" : "secondary"}
-                      >
-                        {rateLimitStatusLabel(entry, t)}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="px-4 font-mono text-xs text-muted-foreground">
-                      {entry.request_count} / {entry.max_requests}
-                    </TableCell>
-                    <TableCell className="px-4 text-muted-foreground">
-                      {entry.limited
-                        ? formatUptime(entry.retry_after_seconds)
-                        : "-"}
-                    </TableCell>
-                    <TableCell className="px-4 text-muted-foreground">
-                      {formatTimestamp(entry.last_activity)}
-                    </TableCell>
-                    <TableCell className="px-4 text-right">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        disabled={resetPending || resettingIP !== null}
-                        onClick={() => onReset(entry.ip)}
-                        title={t("admin.clearClientAuthRateLimit")}
-                        aria-label={t("admin.clearClientAuthRateLimit")}
-                      >
-                        {resetPending ? <Spinner /> : <Trash2 />}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+          <div className="overflow-x-auto">
+            <Table className="min-w-[780px]">
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="px-4">{t("admin.ipAddress")}</TableHead>
+                  <TableHead className="px-4">{t("admin.limitStatus")}</TableHead>
+                  <TableHead className="px-4">
+                    {t("admin.windowRequests")}
+                  </TableHead>
+                  <TableHead className="px-4">{t("admin.retryAfter")}</TableHead>
+                  <TableHead className="px-4">
+                    {t("admin.lastActivity")}
+                  </TableHead>
+                  <TableHead className="px-4 text-right">
+                    {t("admin.actions")}
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {entries.map((entry) => {
+                  const resetPending = resettingIP === entry.ip;
+                  return (
+                    <TableRow key={entry.ip}>
+                      <TableCell className="px-4 font-mono text-xs">
+                        {entry.ip}
+                      </TableCell>
+                      <TableCell className="px-4">
+                        <Badge
+                          variant={entry.limited ? "destructive" : "secondary"}
+                        >
+                          {rateLimitStatusLabel(entry, t)}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="px-4 font-mono text-xs text-muted-foreground">
+                        {entry.request_count} / {entry.max_requests}
+                      </TableCell>
+                      <TableCell className="px-4 text-muted-foreground">
+                        {entry.limited
+                          ? formatUptime(entry.retry_after_seconds)
+                          : "-"}
+                      </TableCell>
+                      <TableCell className="px-4 text-muted-foreground">
+                        {formatTimestamp(entry.last_activity)}
+                      </TableCell>
+                      <TableCell className="px-4 text-right">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          disabled={resetPending || resettingIP !== null}
+                          onClick={() => onReset(entry.ip)}
+                          title={t("admin.clearClientAuthRateLimit")}
+                          aria-label={t("admin.clearClientAuthRateLimit")}
+                        >
+                          {resetPending ? <Spinner /> : <Trash2 />}
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
         )}
       </CardContent>
     </Card>

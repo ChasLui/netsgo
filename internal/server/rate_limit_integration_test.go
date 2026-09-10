@@ -16,6 +16,25 @@ import (
 	"netsgo/pkg/protocol"
 )
 
+func TestLoginRateLimitMaxRequestsEnvOverride(t *testing.T) {
+	t.Setenv("NETSGO_LOGIN_RATE_LIMIT_MAX", "")
+	if got := loginRateLimitMaxRequests(); got != defaultLoginRateLimitMaxRequests {
+		t.Fatalf("unset env: want default %d, got %d", defaultLoginRateLimitMaxRequests, got)
+	}
+
+	t.Setenv("NETSGO_LOGIN_RATE_LIMIT_MAX", "120")
+	if got := loginRateLimitMaxRequests(); got != 120 {
+		t.Fatalf("valid override: want 120, got %d", got)
+	}
+
+	for _, invalid := range []string{"0", "-5", "abc", "  "} {
+		t.Setenv("NETSGO_LOGIN_RATE_LIMIT_MAX", invalid)
+		if got := loginRateLimitMaxRequests(); got != defaultLoginRateLimitMaxRequests {
+			t.Fatalf("invalid override %q: want default %d, got %d", invalid, defaultLoginRateLimitMaxRequests, got)
+		}
+	}
+}
+
 // setupRateLimitedServer creates a test server with a custom rate limiter
 func setupRateLimitedServer(t *testing.T, loginCfg, setupCfg RateLimiterConfig) (*Server, func()) {
 	t.Helper()
@@ -201,6 +220,44 @@ func TestLogin_RateLimitResetOnSuccess(t *testing.T) {
 
 	if w2.Code != http.StatusOK {
 		t.Fatalf("after reset, failing again below the threshold should not trigger lockout, got %d", w2.Code)
+	}
+}
+
+func TestLogin_UserSuccessDoesNotResetAnotherIdentityFailures(t *testing.T) {
+	s, cleanup := setupRateLimitedServer(t, RateLimiterConfig{
+		WindowSize:    time.Minute,
+		MaxRequests:   100,
+		MaxFailures:   3,
+		LockoutPeriod: time.Hour,
+	}, RateLimiterConfig{})
+	defer cleanup()
+	if _, err := s.auth.adminStore.CreateUser("member", "Password123"); err != nil {
+		t.Fatal(err)
+	}
+
+	login := func(username, password string) *httptest.ResponseRecorder {
+		body := []byte(`{"username":"` + username + `","password":"` + password + `"}`)
+		req := httptest.NewRequest(http.MethodPost, "/api/auth/login", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.RemoteAddr = "10.0.0.4:12345"
+		w := httptest.NewRecorder()
+		s.handleAPILogin(w, req)
+		return w
+	}
+
+	for i := 0; i < 2; i++ {
+		if resp := login("admin", "wrong"); resp.Code != http.StatusUnauthorized {
+			t.Fatalf("administrator failure %d status = %d", i+1, resp.Code)
+		}
+	}
+	if resp := login("member", "Password123"); resp.Code != http.StatusOK {
+		t.Fatalf("ordinary user login status = %d body=%s", resp.Code, resp.Body.String())
+	}
+	if resp := login("admin", "wrong"); resp.Code != http.StatusUnauthorized {
+		t.Fatalf("third administrator failure status = %d", resp.Code)
+	}
+	if resp := login("admin", "password123"); resp.Code != http.StatusTooManyRequests {
+		t.Fatalf("administrator lockout was reset by another identity: status=%d body=%s", resp.Code, resp.Body.String())
 	}
 }
 

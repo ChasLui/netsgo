@@ -19,6 +19,10 @@ func (s *Server) ensureSharedStoreReferences() {
 	if s.activityStore == nil && s.serverDB != nil {
 		s.activityStore = newActivityStoreWithDB(s.getStorePath(), s.serverDB, false)
 	}
+	if s.webhookStore == nil && s.serverDB != nil {
+		s.webhookStore = newWebhookStoreWithDB(s.serverDB)
+		s.webhookStore.settings = s.webhookSettingsLoader()
+	}
 	if s.store != nil && s.store.activityStore == nil {
 		s.store.activityStore = s.activityStore
 	}
@@ -117,6 +121,7 @@ func (s *Server) deleteRegisteredClientWithActivity(clientID string, actor Activ
 	payload := newActivityPayload(ActivityCategoryClient, "deleted", ActivitySummaryArgs{ClientName: activityClientDisplayName(client), Count: len(tunnels)})
 	clientEventID, err := s.activityStore.appendTx(tx, ActivityEventSpec{
 		OccurredAt: time.Now().UTC(), Category: ActivityCategoryClient, Action: "deleted", Source: "server", Actor: actor, Payload: payload,
+		ScopeUserID: client.OwnerUserID, SubjectUserID: client.OwnerUserID,
 		Clients: []ActivityClientSubject{{ClientID: client.ID, Relation: "subject", DisplayName: client.DisplayName, Hostname: client.Info.Hostname}},
 	})
 	if err != nil {
